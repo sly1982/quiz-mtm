@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MTM Quiz</title>
+  <style>
+    :root{
+      --bg:#06080c;
+      --panel: rgba(10,14,20,.78);
+      --border: rgba(0,255,120,.18);
+      --text: rgba(220,255,235,.92);
+      --muted: rgba(220,255,235,.70);
+      --good: #24ff86;
+      --bad: #ff4d6d;
+      --accent: #00ff78;
+    }
+
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow:hidden;
+    }
+
+    canvas#matrix{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+      z-index:0;
+      opacity:.9;
+    }
+
+    .wrap{
+      position:relative;
+      z-index:1;
+      height:100%;
+      overflow:auto;
+      padding: 28px 16px 40px;
+      box-sizing:border-box;
+      display:flex;
+      justify-content:center;
+    }
+
+    .container{
+      width:min(860px, 100%);
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .header{
+      text-align:center;
+      padding: 18px 16px 12px;
+      background: linear-gradient(180deg, rgba(0,255,120,.09), rgba(10,14,20,.78));
+      border:1px solid var(--border);
+      border-radius:16px;
+      backdrop-filter: blur(6px);
+    }
+    .header h1{
+      margin:0;
+      letter-spacing:.22em;
+      font-size: 30px;
+      font-weight: 900;
+      color: rgba(230,255,240,.95);
+      text-transform: uppercase;
+    }
+    .header h2{
+      margin: 8px 0 0;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--muted);
+      letter-spacing:.08em;
+    }
+
+    .topbar{
+      display:flex;
+      gap:10px;
+      align-items:stretch;
+      flex-wrap:wrap;
+    }
+    .pill{
+      flex: 1 1 220px;
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding: 10px 12px;
+      backdrop-filter: blur(6px);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:center;
+      min-height:44px;
+    }
+    .pill .k{color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase;}
+    .pill .v{font-variant-numeric: tabular-nums; font-size:14px; font-weight:800;}
+
+    .card{
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding: 16px;
+      backdrop-filter: blur(8px);
+    }
+
+    .qhead{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:14px;
+      flex-wrap:wrap;
+    }
+    .qnum{
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing:.10em;
+      text-transform: uppercase;
+    }
+    .qtext{
+      margin: 6px 0 0;
+      font-size: 18px;
+      font-weight: 850;
+      line-height:1.25;
+    }
+
+    .choices{
+      margin-top: 14px;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:10px;
+    }
+    @media (min-width: 720px){
+      .choices{ grid-template-columns: 1fr 1fr; }
+    }
+
+    .choice{
+      border:1px solid rgba(0,255,120,.22);
+      border-radius:14px;
+      padding: 10px 12px;
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, border-color .12s ease, background .12s ease;
+      background: rgba(0,0,0,.15);
+    }
+    .choice:hover{
+      transform: translateY(-1px);
+      border-color: rgba(0,255,120,.40);
+      background: rgba(0,255,120,.07);
+    }
+    .choice input{ margin-top: 3px; accent-color: var(--accent); }
+    .choice .label{
+      display:flex;
+      flex-direction:column;
+      gap:3px;
+    }
+    .choice .label .opt{ font-weight: 900; color: rgba(230,255,240,.92); }
+    .choice .label .txt{ color: rgba(220,255,235,.86); font-size: 14px; line-height:1.25; }
+
+    .actions{
+      margin-top: 14px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    button{
+      border:1px solid rgba(0,255,120,.35);
+      background: rgba(0,255,120,.10);
+      color: rgba(240,255,246,.95);
+      padding: 10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:900;
+      letter-spacing:.04em;
+      transition: transform .08s ease, background .12s ease, border-color .12s ease, opacity .12s ease;
+    }
+    button:hover{ transform: translateY(-1px); border-color: rgba(0,255,120,.55); background: rgba(0,255,120,.16); }
+    button:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+
+    .feedback{
+      margin-top: 14px;
+      border-radius:14px;
+      padding: 12px 12px;
+      border:1px solid rgba(220,255,235,.18);
+      background: rgba(0,0,0,.18);
+    }
+    .feedback.good{ border-color: rgba(36,255,134,.55); background: rgba(36,255,134,.08); }
+    .feedback.bad{ border-color: rgba(255,77,109,.55); background: rgba(255,77,109,.08); }
+    .feedback .title{
+      font-weight: 950;
+      letter-spacing:.05em;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    .feedback.good .title{ color: var(--good); }
+    .feedback.bad .title{ color: var(--bad); }
+    .feedback .detail{
+      margin-top: 6px;
+      color: rgba(220,255,235,.88);
+      font-size: 14px;
+      line-height:1.35;
+    }
+
+    .results h3{
+      margin:0;
+      font-size: 18px;
+      font-weight: 950;
+      letter-spacing:.06em;
+      text-transform: uppercase;
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      margin-top: 12px;
+      overflow:hidden;
+      border-radius:14px;
+    }
+    th,td{
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(0,255,120,.14);
+      text-align:left;
+      font-size: 14px;
+      vertical-align:top;
+    }
+    th{
+      color: rgba(220,255,235,.72);
+      font-size: 12px;
+      letter-spacing:.10em;
+      text-transform: uppercase;
+      background: rgba(0,255,120,.07);
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      font-weight: 900;
+      border-radius: 999px;
+      padding: 4px 10px;
+      border:1px solid rgba(220,255,235,.18);
+      background: rgba(0,0,0,.18);
+      font-variant-numeric: tabular-nums;
+      white-space:nowrap;
+    }
+    .badge.good{ border-color: rgba(36,255,134,.55); color: var(--good); background: rgba(36,255,134,.07); }
+    .badge.bad{ border-color: rgba(255,77,109,.55); color: var(--bad); background: rgba(255,77,109,.07); }
+
+    .small{
+      color: rgba(220,255,235,.70);
+      font-size: 12px;
+      line-height:1.35;
+      margin-top: 10px;
+    }
+
+    .footerActions{
+      margin-top: 14px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="matrix"></canvas>
+
+  <div class="wrap">
+    <div class="container">
+      <div class="header">
+        <h1>MTM</h1>
+        <h2>Morocco Travel Management</h2>
+      </div>
+
+      <div class="topbar">
+        <div class="pill"><div class="k">Temps</div><div class="v" id="time">00:00</div></div>
+        <div class="pill"><div class="k">Question</div><div class="v" id="progress">1 / 20</div></div>
+        <div class="pill"><div class="k">Score</div><div class="v" id="score">0 ✅ · 0 ❌</div></div>
+      </div>
+
+      <div class="card" id="quizCard">
+        <div class="qhead">
+          <div>
+            <div class="qnum" id="qnum">Question 1</div>
+            <div class="qtext" id="qtext"></div>
+          </div>
+        </div>
+
+        <form id="form">
+          <div class="choices" id="choices"></div>
+
+          <div class="actions">
+            <button type="button" id="checkBtn">Valider</button>
+            <button type="button" id="nextBtn" disabled>Question suivante</button>
+          </div>
+
+          <div class="feedback" id="feedback" style="display:none;">
+            <div class="title" id="fbTitle"></div>
+            <div class="detail" id="fbDetail"></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="card results" id="resultsCard" style="display:none;">
+        <h3>Résultats</h3>
+        <div class="small" id="finalMeta"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Question</th>
+              <th>Votre réponse</th>
+              <th>Statut</th>
+              <th>Détails</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+
+        <div class="footerActions">
+          <button type="button" id="restartBtn">Recommencer</button>
+        </div>
+
+        <div class="small">
+          Remarque : les explications “détails” proviennent des informations résumées des pages MTM. Pour une expérience 100% fidèle au mot à mot, ajustez les textes dans la variable <span style="color:var(--accent);font-weight:900;">questions</span>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================
+   QUIZ DATA (20 questions)
+   ========================= */
+const questions = [
+  {
+    q: "Quelle est la forme juridique du Moroccan Travel Management DMC Club ?",
+    options: {
+      A: "Société anonyme",
+      B: "Association à but non lucratif",
+      C: "Société civile",
+      D: "Coopérative"
+    },
+    correct: "B",
+    detail: "Le MTM DMC Club est présenté comme une structure associative, orientée vers l’intérêt collectif et la professionnalisation du secteur."
+  },
+  {
+    q: "Quelle est la mission principale du MTM DMC Club ?",
+    options: {
+      A: "Organiser des voyages pour le grand public",
+      B: "Favoriser l’échange entre les acteurs du tourisme réceptif",
+      C: "Développer des circuits à l’international",
+      D: "Investir dans l’hôtellerie"
+    },
+    correct: "B",
+    detail: "Le club vise à fédérer les acteurs du tourisme réceptif (DMC), encourager le partage, l’entraide et la montée en qualité."
+  },
+  {
+    q: "En quelle année le MTM DMC Club a-t-il été fondé ?",
+    options: { A:"2015", B:"2017", C:"2019", D:"2021" },
+    correct: "C",
+    detail: "L’historique du MTM indique un lancement en 2019, avec structuration progressive et plan d’action dans la période suivante."
+  },
+  {
+    q: "Quelle est la vision du MTM DMC Club ?",
+    options: {
+      A:"Promouvoir le tourisme low cost",
+      B:"Construire l’avenir du tourisme marocain",
+      C:"Se spécialiser uniquement dans le tourisme de luxe",
+      D:"Créer une plateforme de réservation en ligne"
+    },
+    correct: "B",
+    detail: "La vision met l’accent sur l’avenir du tourisme au Maroc, via la qualité, la collaboration et une approche responsable."
+  },
+  {
+    q: "Combien de membres actifs compte le club (environ) ?",
+    options: { A:"20+", B:"50+", C:"100+", D:"150+" },
+    correct: "B",
+    detail: "La présentation du club communique un ordre de grandeur autour de 50+ membres (selon la page de présentation)."
+  },
+  {
+    q: "Le MTM DMC Club agit notamment sur :",
+    options: {
+      A:"La vente de billets d’avion",
+      B:"Les standards de qualité",
+      C:"La gestion hôtelière",
+      D:"Le transport aérien"
+    },
+    correct: "B",
+    detail: "Les axes d’action incluent la montée en standards, la qualité de service et la structuration des pratiques professionnelles."
+  },
+  {
+    q: "Quelle structure organisationnelle a été mise en place par le club ?",
+    options: {
+      A:"Un réseau de franchises",
+      B:"Un Bureau Exécutif et des comités opérationnels",
+      C:"Une plateforme e-commerce",
+      D:"Une holding internationale"
+    },
+    correct: "B",
+    detail: "La page “Histoire” mentionne une organisation structurée autour d’un bureau exécutif et de comités dédiés."
+  },
+  {
+    q: "Sur quelle période le premier plan d’action stratégique du club a-t-il été défini ?",
+    options: { A:"2018–2019", B:"2019–2021", C:"2020–2022", D:"2021–2023" },
+    correct: "B",
+    detail: "Le plan d’action stratégique est présenté sur la période 2019–2021, pour structurer la trajectoire du club."
+  },
+  {
+    q: "Parmi les valeurs suivantes, laquelle ne fait PAS partie des valeurs du club ?",
+    options: { A:"Excellence", B:"Innovation", C:"Collaboration", D:"Compétition" },
+    correct: "D",
+    detail: "L’esprit du club repose sur la coopération et la co-construction, plutôt que sur une logique de compétition interne."
+  },
+  {
+    q: "Quelle valeur traduit la volonté de faire évoluer les pratiques du tourisme ?",
+    options: { A:"Éthique", B:"Innovation", C:"Garantie légale", D:"Neutralité" },
+    correct: "B",
+    detail: "L’innovation est citée comme levier pour moderniser les pratiques, améliorer l’expérience et renforcer la qualité."
+  },
+  {
+    q: "Quel engagement reflète la crédibilité et la professionnalisation du club ?",
+    options: { A:"Garantie tarifaire", B:"Garantie légale", C:"Garantie de remboursement", D:"Garantie hôtelière" },
+    correct: "B",
+    detail: "La “garantie légale” est mise en avant comme marqueur de sérieux, conformité et professionnalisation du secteur."
+  },
+  {
+    q: "Le club met particulièrement en avant :",
+    options: {
+      A:"La rentabilité à court terme",
+      B:"La durabilité et la responsabilité sociale",
+      C:"Le tourisme de masse",
+      D:"L’exclusivité élitiste"
+    },
+    correct: "B",
+    detail: "Les valeurs et engagements insistent sur une approche durable, responsable et alignée avec les enjeux du secteur."
+  },
+  {
+    q: "Pour devenir membre du MTM DMC Club, il faut :",
+    options: {
+      A:"Acheter une part sociale",
+      B:"Remplir une candidature et passer une évaluation",
+      C:"Être recommandé par une banque",
+      D:"Être affilié à une compagnie aérienne"
+    },
+    correct: "B",
+    detail: "La page “Devenir membre” décrit un processus structuré avec candidature puis évaluation, avant validation et intégration."
+  },
+  {
+    q: "Quelle est la troisième étape du processus d’adhésion ?",
+    options: { A:"Candidature", B:"Évaluation", C:"Validation", D:"Intégration" },
+    correct: "C",
+    detail: "L’ordre présenté est : candidature → évaluation → validation → intégration."
+  },
+  {
+    q: "Quel est l’un des principaux avantages offerts aux membres ?",
+    options: {
+      A:"Voyages gratuits",
+      B:"Réseau premium et formations exclusives",
+      C:"Réductions sur les billets d’avion",
+      D:"Hébergement offert"
+    },
+    correct: "B",
+    detail: "Le club met en avant un réseau professionnel premium et l’accès à des contenus/activités de formation et d’échange."
+  },
+  {
+    q: "Parmi les activités suivantes, laquelle est organisée par le club ?",
+    options: { A:"Croisières touristiques", B:"Webinaires interactifs", C:"Circuits gastronomiques", D:"Voyages scolaires" },
+    correct: "B",
+    detail: "Les activités mentionnées incluent des webinaires et rencontres professionnelles pour partager des pratiques et monter en compétence."
+  },
+  {
+    q: "Environ combien d’événements le club a-t-il organisés ?",
+    options: { A:"10+", B:"30+", C:"50+", D:"100+" },
+    correct: "C",
+    detail: "La page “Activités” indique un volume d’environ 50+ événements (ordre de grandeur communiqué)."
+  },
+  {
+    q: "Quelle activité n’est PAS explicitement mentionnée dans les activités du club ?",
+    options: { A:"Conférences", B:"Webinaires", C:"Ateliers culinaires", D:"Événements de networking" },
+    correct: "C",
+    detail: "Conférences, webinaires et networking sont cités comme formats. Les ateliers culinaires ne sont pas listés explicitement."
+  },
+  {
+    q: "Le MTM DMC Club encourage ses membres à :",
+    options: {
+      A:"Travailler en silo",
+      B:"Travailler en synergie avec les acteurs publics et privés",
+      C:"Se concentrer uniquement sur le marché local",
+      D:"Développer uniquement leur marque individuelle"
+    },
+    correct: "B",
+    detail: "L’idée est de créer des synergies, renforcer les collaborations et aligner les acteurs autour d’objectifs communs de qualité."
+  },
+  {
+    q: "Les partenariats du club concernent principalement :",
+    options: {
+      A:"Uniquement des compagnies aériennes",
+      B:"Des chaînes hôtelières et acteurs du tourisme",
+      C:"Des écoles de langues",
+      D:"Des organismes financiers"
+    },
+    correct: "B",
+    detail: "La page “Partenariats” mentionne des collaborations avec des acteurs du tourisme, dont des partenaires hôteliers."
+  }
+];
+
+/* =========================
+   STATE
+   ========================= */
+let idx = 0;
+let startedAt = null;
+let timerId = null;
+let correctCount = 0;
+let wrongCount = 0;
+const attempts = new Array(questions.length).fill(0);
+const userAnswers = new Array(questions.length).fill(null);
+const userCorrect = new Array(questions.length).fill(null);
+
+/* =========================
+   ELEMENTS
+   ========================= */
+const $ = (s)=>document.querySelector(s);
+const qnumEl = $("#qnum");
+const qtextEl = $("#qtext");
+const choicesEl = $("#choices");
+const checkBtn = $("#checkBtn");
+const nextBtn  = $("#nextBtn");
+const feedback = $("#feedback");
+const fbTitle = $("#fbTitle");
+const fbDetail = $("#fbDetail");
+const timeEl = $("#time");
+const progressEl = $("#progress");
+const scoreEl = $("#score");
+const quizCard = $("#quizCard");
+const resultsCard = $("#resultsCard");
+const resultsBody = $("#resultsBody");
+const finalMeta = $("#finalMeta");
+const restartBtn = $("#restartBtn");
+
+/* =========================
+   TIMER
+   ========================= */
+function pad2(n){ return String(n).padStart(2,"0"); }
+function formatTime(ms){
+  const total = Math.max(0, Math.floor(ms/1000));
+  const m = Math.floor(total/60);
+  const s = total%60;
+  return `${pad2(m)}:${pad2(s)}`;
+}
+function startTimer(){
+  startedAt = performance.now();
+  timerId = setInterval(()=>{
+    timeEl.textContent = formatTime(performance.now() - startedAt);
+  }, 200);
+}
+function stopTimer(){
+  if(timerId){ clearInterval(timerId); timerId = null; }
+}
+function elapsedMs(){
+  if(!startedAt) return 0;
+  return performance.now() - startedAt;
+}
+
+/* =========================
+   RENDER
+   ========================= */
+function render(){
+  const Q = questions[idx];
+  qnumEl.textContent = `Question ${idx+1}`;
+  qtextEl.textContent = Q.q;
+  progressEl.textContent = `${idx+1} / ${questions.length}`;
+
+  choicesEl.innerHTML = "";
+  const saved = userAnswers[idx];
+
+  for(const key of ["A","B","C","D"]){
+    const id = `opt_${idx}_${key}`;
+    const div = document.createElement("label");
+    div.className = "choice";
+    div.setAttribute("for", id);
+
+    div.innerHTML = `
+      <input type="radio" name="ans" id="${id}" value="${key}" ${saved===key ? "checked":""} />
+      <div class="label">
+        <div class="opt">${key}</div>
+        <div class="txt">${Q.options[key]}</div>
+      </div>
+    `;
+    choicesEl.appendChild(div);
+  }
+
+  feedback.style.display = "none";
+  feedback.classList.remove("good","bad");
+  nextBtn.disabled = true;
+
+  // Buttons: if already correct, allow next directly
+  if(userCorrect[idx] === true){
+    showGood(Q.detail, true);
+    nextBtn.disabled = false;
+    checkBtn.disabled = true;
+  }else{
+    checkBtn.disabled = false;
+  }
+
+  updateScoreUI();
+}
+
+function updateScoreUI(){
+  scoreEl.textContent = `${correctCount} ✅ · ${wrongCount} ❌`;
+}
+
+/* =========================
+   FEEDBACK
+   ========================= */
+function showBad(){
+  feedback.style.display = "block";
+  feedback.classList.remove("good");
+  feedback.classList.add("bad");
+  fbTitle.textContent = "Faux — réessayer";
+  fbDetail.textContent = "Cette réponse n’est pas correcte. Sélectionnez une autre option puis validez à nouveau.";
+}
+
+function showGood(detail, already=false){
+  feedback.style.display = "block";
+  feedback.classList.remove("bad");
+  feedback.classList.add("good");
+  fbTitle.textContent = already ? "Bonne réponse (déjà validée)" : "Bonne réponse";
+  fbDetail.textContent = detail;
+}
+
+/* =========================
+   CHECK ANSWER
+   ========================= */
+function getSelected(){
+  const el = document.querySelector('input[name="ans"]:checked');
+  return el ? el.value : null;
+}
+
+checkBtn.addEventListener("click", ()=>{
+  if(!startedAt) startTimer();
+
+  const sel = getSelected();
+  if(!sel){
+    feedback.style.display = "block";
+    feedback.classList.remove("good","bad");
+    fbTitle.textContent = "Choisissez une option";
+    fbDetail.textContent = "Sélectionnez A, B, C ou D puis cliquez sur Valider.";
+    return;
+  }
+
+  const Q = questions[idx];
+  userAnswers[idx] = sel;
+
+  attempts[idx]++;
+
+  if(sel === Q.correct){
+    if(userCorrect[idx] !== true){
+      userCorrect[idx] = true;
+      correctCount++;
+    }
+    showGood(Q.detail);
+    nextBtn.disabled = false;
+    checkBtn.disabled = true;
+  }else{
+    // Count a wrong only on first time the question is answered incorrectly
+    if(userCorrect[idx] !== true && userCorrect[idx] !== false){
+      wrongCount++;
+    }
+    userCorrect[idx] = false;
+    showBad();
+    nextBtn.disabled = true;
+  }
+
+  updateScoreUI();
+});
+
+nextBtn.addEventListener("click", ()=>{
+  idx++;
+  if(idx >= questions.length){
+    endQuiz();
+  }else{
+    render();
+  }
+});
+
+/* =========================
+   END QUIZ
+   ========================= */
+function endQuiz(){
+  stopTimer();
+  quizCard.style.display = "none";
+  resultsCard.style.display = "block";
+
+  const t = formatTime(elapsedMs());
+  finalMeta.textContent = `Temps total : ${t} · Bonnes réponses : ${correctCount} · Mauvaises réponses : ${wrongCount}`;
+
+  resultsBody.innerHTML = "";
+  questions.forEach((Q, i)=>{
+    const ua = userAnswers[i] ? `${userAnswers[i]} — ${Q.options[userAnswers[i]]}` : "Aucune";
+    const ok = userCorrect[i] === true;
+    const status = ok ? `<span class="badge good">✅ Bonne</span>` : `<span class="badge bad">❌ Mauvaise</span>`;
+    const detail = ok ? Q.detail : `Bonne réponse : ${Q.correct} — ${Q.options[Q.correct]}`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${i+1}. ${Q.q}</td>
+      <td>${ua}</td>
+      <td>${status}</td>
+      <td>${detail}</td>
+    `;
+    resultsBody.appendChild(tr);
+  });
+}
+
+restartBtn.addEventListener("click", ()=>{
+  idx = 0;
+  startedAt = null;
+  stopTimer();
+  timeEl.textContent = "00:00";
+
+  correctCount = 0;
+  wrongCount = 0;
+  for(let i=0;i<attempts.length;i++) attempts[i]=0;
+  for(let i=0;i<userAnswers.length;i++) userAnswers[i]=null;
+  for(let i=0;i<userCorrect.length;i++) userCorrect[i]=null;
+
+  resultsCard.style.display = "none";
+  quizCard.style.display = "block";
+  render();
+});
+
+/* =========================
+   MATRIX BACKGROUND
+   ========================= */
+(function matrix(){
+  const canvas = document.getElementById("matrix");
+  const ctx = canvas.getContext("2d", { alpha:true });
+
+  const glyphs = "アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズヅブプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let w=0,h=0,cols=0;
+  let drops=[];
+  const fontSize = 16;
+
+  function resize(){
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    w = Math.floor(window.innerWidth);
+    h = Math.floor(window.innerHeight);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    canvas.style.width = w+"px";
+    canvas.style.height = h+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+    cols = Math.floor(w / fontSize);
+    drops = Array(cols).fill(0).map(()=>Math.random()*h/fontSize);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function draw(){
+    ctx.fillStyle = "rgba(6,8,12,0.16)";
+    ctx.fillRect(0,0,w,h);
+
+    ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace`;
+
+    for(let i=0;i<drops.length;i++){
+      const text = glyphs[Math.floor(Math.random()*glyphs.length)];
+      const x = i * fontSize;
+      const y = drops[i] * fontSize;
+
+      // brighter head
+      ctx.fillStyle = "rgba(210,255,225,0.85)";
+      ctx.fillText(text, x, y);
+
+      // trail hint
+      ctx.fillStyle = "rgba(0,255,120,0.55)";
+      ctx.fillText(text, x, y - fontSize);
+
+      if(y > h && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.62;
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* init */
+render();
+</script>
+</body>
+</html>
